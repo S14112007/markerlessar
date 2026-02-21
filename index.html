@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zenspace Markerless AR</title>
+
+<script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
+</head>
+
+<body style="margin:0;">
+
+<a-scene
+  renderer="logarithmicDepthBuffer: true;"
+  vr-mode-ui="enabled: false"
+  webxr="requiredFeatures: hit-test, local-floor"
+  xr-mode-ui="enabled: true">
+
+  <!-- Assets -->
+  <a-assets>
+    <a-asset-item id="chairModel" src="chair.glb"></a-asset-item>
+  </a-assets>
+
+  <!-- Camera -->
+  <a-camera position="0 1.6 0"></a-camera>
+
+  <!-- Lights -->
+  <a-light type="directional" intensity="1" position="0 5 5"></a-light>
+  <a-light type="ambient" intensity="0.6"></a-light>
+
+  <!-- Reticle -->
+  <a-entity id="reticle"
+    geometry="primitive:ring; radiusInner:0.15; radiusOuter:0.2"
+    material="color:green; shader:flat"
+    rotation="-90 0 0"
+    visible="false">
+  </a-entity>
+
+  <!-- Chair -->
+  <a-entity id="chair"
+    gltf-model="#chairModel"
+    scale="0.5 0.5 0.5"
+    visible="false">
+  </a-entity>
+
+</a-scene>
+
+<script>
+AFRAME.registerComponent("markerless-ar", {
+  init: function () {
+
+    const scene = this.el.sceneEl;
+    const reticle = document.querySelector("#reticle");
+    const chair = document.querySelector("#chair");
+
+    scene.addEventListener("enter-vr", async () => {
+
+      if (!scene.is("ar-mode")) return;
+
+      const session = scene.renderer.xr.getSession();
+
+      const viewerSpace = await session.requestReferenceSpace("viewer");
+      const referenceSpace = await session.requestReferenceSpace("local-floor");
+
+      const hitTestSource = await session.requestHitTestSource({
+        space: viewerSpace
+      });
+
+      scene.renderer.setAnimationLoop((timestamp, frame) => {
+
+        if (!frame) return;
+
+        const hitTestResults = frame.getHitTestResults(hitTestSource);
+
+        if (hitTestResults.length > 0) {
+
+          const hit = hitTestResults[0];
+          const pose = hit.getPose(referenceSpace);
+          const pos = pose.transform.position;
+
+          reticle.setAttribute("position",
+            `${pos.x} ${pos.y} ${pos.z}`);
+
+          reticle.setAttribute("visible", true);
+        }
+      });
+
+      scene.addEventListener("click", () => {
+
+        if (reticle.getAttribute("visible")) {
+
+          chair.setAttribute("position",
+            reticle.getAttribute("position"));
+
+          chair.setAttribute("visible", true);
+        }
+      });
+
+    });
+  }
+});
+
+document.querySelector("a-scene")
+  .setAttribute("markerless-ar", "");
+</script>
+
+</body>
+</html>
